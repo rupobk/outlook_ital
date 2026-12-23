@@ -12,6 +12,7 @@ var IT_SEPARATOR =
 /* Hier beginnt in Outlook typischerweise die Signatur oder der zitierte Mailverlauf.
    Alles davor ist "dein" Text und wird übersetzt. */
 var IT_STOP_SELECTORS = [
+  "#mail-editor-reference-message-container",   // neues Outlook / Web: eingeklappter Verlauf bei Antworten
   "#appendonsend",                              // neues Outlook / Web: Beginn des Verlaufs
   "#divRplyFwdMsg",                             // Antwort-/Weiterleitungskopf
   "[id^='Signature']", "#Signature",            // Signatur (neues Outlook / Web)
@@ -79,16 +80,60 @@ function itFindStop(body) {
   return first;
 }
 
+/* Klassisches Outlook für Windows braucht das ganze Dokument (Formatvorlagen im <head>),
+   das neue Outlook und Outlook im Web nur den Inhalt des Mailtexts. */
+function itIsClassicOutlook() {
+  var d = Office.context.diagnostics;
+  return !!d && d.platform === Office.PlatformType.PC && d.host !== "newOutlookWindows";
+}
+
+/* Bei Antworten im neuen Outlook / Web nur die eigene Antwort lesen und schreiben,
+   nicht den eingeklappten Verlauf. Andere Versionen ignorieren die Angabe. */
+function itBodyOptions(extra) {
+  var o = extra || {};
+  var modes = Office.MailboxEnums.BodyMode;
+  if (modes && Office.context.requirements.isSetSupported("Mailbox", "1.15")) o.bodyMode = modes.HostConfig;
+  return o;
+}
+
+function itGetBody(item) {
+  return itAsync(item.body, "getAsync", Office.CoercionType.Html, itBodyOptions());
+}
+
+/* Nur Buchstaben und Ziffern, damit Outlooks HTML-Umbauten den Vergleich nicht stören */
+function itPlain(html) {
+  var d = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+  d.querySelectorAll("style, script").forEach(function (e) { e.remove(); });
+  return d.body.textContent.replace(/[^0-9a-z\u00c0-\u024f]/gi, "").toLowerCase();
+}
+
+function itCount(text, part) { return part ? text.split(part).length - 1 : 0; }
+
+/* Prüft im Mailtext selbst, ob die Übersetzung wirklich dazugekommen ist. */
+async function itWasInserted(item, before, translatedHtml) {
+  var wanted = itPlain(translatedHtml);
+  for (var i = 0; i < 4; i++) {
+    if (i) await new Promise(function (resolve) { setTimeout(resolve, 400); });
+    if (itCount(itPlain(await itGetBody(item)), wanted) > itCount(itPlain(before), wanted)) return true;
+  }
+  return false;
+}
+
 /* ---------- Übersetzung ---------- */
 
 async function itTranslateSelection(item, selectedHtml, settings) {
+  var before = await itGetBody(item);
   var translated = (await itTranslateHtmlParts([selectedHtml], settings)).join("");
   await itAsync(item, "setSelectedDataAsync", selectedHtml + IT_SEPARATOR + translated,
     { coercionType: Office.CoercionType.Html });
+  if (!(await itWasInserted(item, before, translated))) {
+    throw new Error("Outlook hat den Text nicht übernommen. Bitte ohne Markierung erneut versuchen.");
+  }
+  return "Italienische Übersetzung unter der Markierung eingefügt.";
 }
 
 async function itTranslateBody(item, settings) {
-  var html = await itAsync(item.body, "getAsync", Office.CoercionType.Html);
+  var html = await itGetBody(item);
   var doc = new DOMParser().parseFromString(html, "text/html");
   var body = doc.body;
   var stop = itFindStop(body);
@@ -102,17 +147,25 @@ async function itTranslateBody(item, settings) {
 
   if (!itHasText(holder.innerHTML)) throw new Error("Kein Text zum Übersetzen gefunden.");
 
-  var translatedParts = await itTranslateHtmlParts(itSplitParts(holder), settings);
+  var translated = (await itTranslateHtmlParts(itSplitParts(holder), settings)).join("");
 
   // Trennlinie + Übersetzung direkt unter dem deutschen Text einfügen
   var tmp = doc.createElement("div");
-  tmp.innerHTML = IT_SEPARATOR + translatedParts.join("");
+  tmp.innerHTML = IT_SEPARATOR + translated;
   var frag = doc.createDocumentFragment();
   while (tmp.firstChild) frag.appendChild(tmp.firstChild);
   if (stop) stop.parentNode.insertBefore(frag, stop); else body.appendChild(frag);
 
-  await itAsync(item.body, "setAsync", "<!DOCTYPE html>" + doc.documentElement.outerHTML,
+  var newHtml = itIsClassicOutlook() ? "<!DOCTYPE html>" + doc.documentElement.outerHTML : body.innerHTML;
+  await itAsync(item.body, "setAsync", newHtml, itBodyOptions({ coercionType: Office.CoercionType.Html }));
+  if (await itWasInserted(item, html, translated)) return "Italienische Übersetzung unter deinem Text eingefügt.";
+
+  // Zweiter Weg: an der Cursorposition einfügen
+  await itAsync(item.body, "setSelectedDataAsync", IT_SEPARATOR + translated,
     { coercionType: Office.CoercionType.Html });
+  if (await itWasInserted(item, html, translated)) return "Italienische Übersetzung an der Cursorposition eingefügt.";
+
+  throw new Error("Outlook hat den Text nicht in die Mail übernommen.");
 }
 
 async function translateToItalian(event) {
@@ -131,10 +184,11 @@ async function translateToItalian(event) {
       if (sel && sel.sourceProperty !== "subject" && sel.data && itHasText(sel.data)) selected = sel.data;
     } catch (e) { selected = null; }
 
-    if (selected) await itTranslateSelection(item, selected, settings);
-    else await itTranslateBody(item, settings);
+    var done = selected
+      ? await itTranslateSelection(item, selected, settings)
+      : await itTranslateBody(item, settings);
 
-    await itNotify("InformationalMessage", "Italienische Übersetzung eingefügt.");
+    await itNotify("InformationalMessage", done);
   } catch (err) {
     await itNotify("ErrorMessage", "Übersetzung fehlgeschlagen: " + (err && err.message ? err.message : err));
   } finally {
