@@ -131,7 +131,7 @@ async function itWasInserted(item, before, translatedHtml) {
 /* Kurze Angabe zur Outlook-Version für Fehlermeldungen */
 function itVersionInfo() {
   var d = Office.context.diagnostics || {};
-  return " [v4, " + [d.platform, d.host, d.version].filter(Boolean).join(" ") + "]";
+  return " [v5, " + [d.platform, d.host, d.version].filter(Boolean).join(" ") + "]";
 }
 
 /* ---------- Übersetzung ---------- */
@@ -149,6 +149,14 @@ async function itTranslateBody(item, settings) {
   var holder = doc.createElement("div");
   holder.appendChild(range.cloneContents());
 
+  // Klassisches Outlook packt alles in <div class="WordSection1">: nicht verschachteln, sondern darin einfügen
+  var section = body.querySelector("div.WordSection1");
+  var copied = holder.querySelector("div.WordSection1");
+  if (copied) {
+    while (copied.firstChild) copied.parentNode.insertBefore(copied.firstChild, copied);
+    copied.remove();
+  }
+
   if (!itHasText(holder.innerHTML)) throw new Error("Kein Text zum Übersetzen gefunden.");
 
   var translated = (await itTranslateHtmlParts(itSplitParts(holder), settings)).join("");
@@ -158,7 +166,7 @@ async function itTranslateBody(item, settings) {
   tmp.innerHTML = IT_SEPARATOR + translated;
   var frag = doc.createDocumentFragment();
   while (tmp.firstChild) frag.appendChild(tmp.firstChild);
-  if (stop) stop.parentNode.insertBefore(frag, stop); else body.appendChild(frag);
+  if (stop) stop.parentNode.insertBefore(frag, stop); else (section || body).appendChild(frag);
 
   var newHtml = itIsClassicOutlook() ? "<!DOCTYPE html>" + doc.documentElement.outerHTML : body.innerHTML;
   await itAsync(item.body, "setAsync", newHtml, itBodyOptions({ coercionType: Office.CoercionType.Html }));
