@@ -168,6 +168,31 @@ async function itTranslateBody(item, settings) {
   throw new Error("Outlook hat den Text nicht in die Mail übernommen.");
 }
 
+/* Betreff: "Angebot" wird zu "Angebot - Offerta". Kürzel wie AW:/WG: bleiben vorne stehen.
+   Steht die Übersetzung schon da, bleibt der Betreff unverändert. */
+async function itTranslateSubject(item, settings) {
+  var subject = ((await itAsync(item.subject, "getAsync")) || "").trim();
+  var prefix = subject.match(/^(?:(?:AW|WG|RE|FW|FWD|R|I)\s*:\s*)*/i)[0];
+  var text = subject.slice(prefix.length).trim();
+  if (!text) return "";
+
+  // Ganzer Betreff plus alle Anfänge vor " - ", um eine vorhandene Übersetzung zu erkennen
+  var candidates = [text];
+  for (var i = text.indexOf(" - "); i !== -1; i = text.indexOf(" - ", i + 1)) candidates.push(text.slice(0, i));
+  var results = (await itTranslateHtmlParts(candidates.map(itEscapeText), settings)).map(function (h) {
+    return new DOMParser().parseFromString(h, "text/html").body.textContent.trim();
+  });
+  for (var k = 1; k < candidates.length; k++) {
+    if (candidates[k] + " - " + results[k] === text) return "";
+  }
+  if (!results[0] || results[0] === text) return "";
+
+  var combined = prefix + text + " - " + results[0];
+  if (combined.length > 255) throw new Error("zu lang");   // Obergrenze von Outlook
+  await itAsync(item.subject, "setAsync", combined);
+  return " Betreff ergänzt.";
+}
+
 async function translateToItalian(event) {
   var item = Office.context.mailbox.item;
   try {
@@ -187,6 +212,10 @@ async function translateToItalian(event) {
     var done = selected
       ? await itTranslateSelection(item, selected, settings)
       : await itTranslateBody(item, settings);
+
+    // Ein Problem beim Betreff soll die eingefügte Übersetzung nicht als Fehler erscheinen lassen
+    try { done += await itTranslateSubject(item, settings); }
+    catch (e) { done += " Betreff nicht übersetzt: " + e.message; }
 
     await itNotify("InformationalMessage", done);
   } catch (err) {

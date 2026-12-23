@@ -86,6 +86,7 @@ Das Add-in steht danach automatisch in allen deinen Outlook-Versionen mit diesem
 1. Mail ganz normal auf Deutsch schreiben.
 2. Auf **Italienisch** klicken.
 3. Unter deinem Text erscheint eine Trennlinie und darunter die italienische Übersetzung.
+4. Der Betreff wird ergänzt, z. B. „Angebot“ zu „Angebot - Offerta“.
 
 **Tipps**
 - **Nur einen Teil übersetzen:** Text markieren, dann auf **Italienisch** klicken.
