@@ -12,8 +12,8 @@ function itGetSettings() {
 }
 
 /* Übersetzt ein einzelnes Paket von HTML-Teilen (max. ~45.000 Zeichen). */
-async function itTranslateBatch(parts, settings) {
-  var url = IT_AZURE_ENDPOINT + "?api-version=3.0&from=de&to=it&textType=html";
+async function itTranslateBatch(parts, settings, from, to) {
+  var url = IT_AZURE_ENDPOINT + "?api-version=3.0&to=" + to + (from ? "&from=" + from : "") + "&textType=html";
   var headers = {
     "Content-Type": "application/json; charset=UTF-8",
     "Ocp-Apim-Subscription-Key": settings.key
@@ -41,18 +41,19 @@ async function itTranslateBatch(parts, settings) {
   return data.map(function (d) { return d.translations[0].text; });
 }
 
-/* Übersetzt beliebig viele HTML-Teile und teilt sie dabei in passende Pakete auf. */
-async function itTranslateHtmlParts(parts, settings) {
+/* Übersetzt beliebig viele HTML-Teile und teilt sie dabei in passende Pakete auf.
+   from: Ausgangssprache, leer = automatisch erkennen. */
+async function itTranslateHtmlParts(parts, settings, from, to) {
   var MAX_CHARS = 45000, MAX_ITEMS = 900;
   var out = [], batch = [], size = 0;
   for (var i = 0; i < parts.length; i++) {
     var p = parts[i];
     if (batch.length && (size + p.length > MAX_CHARS || batch.length >= MAX_ITEMS)) {
-      out = out.concat(await itTranslateBatch(batch, settings));
+      out = out.concat(await itTranslateBatch(batch, settings, from, to));
       batch = []; size = 0;
     }
     batch.push(p); size += p.length;
   }
-  if (batch.length) out = out.concat(await itTranslateBatch(batch, settings));
+  if (batch.length) out = out.concat(await itTranslateBatch(batch, settings, from, to));
   return out;
 }

@@ -87,6 +87,10 @@ Das Add-in steht danach automatisch in allen deinen Outlook-Versionen mit diesem
 3. Unter deinem Text erscheint eine Trennlinie und darunter die italienische Übersetzung.
 4. Der Betreff wird ergänzt, z. B. „Angebot“ zu „Angebot - Offerta“.
 
+**Italienisch → Deutsch**
+- **Mail lesen:** Italienische Mail öffnen und auf **Deutsch** klicken. Rechts erscheinen Betreff und Text auf Deutsch, die Mail selbst bleibt unverändert. Bilder werden dort nicht angezeigt.
+- **Mail schreiben:** Text auf Italienisch schreiben und auf **Deutsch** klicken. Die deutsche Übersetzung erscheint darunter, der Betreff wird ergänzt.
+
 **Tipps**
 - **Text geändert?** Die alte Übersetzung löschen und den Button erneut klicken.
 - Die Übersetzung vor dem Senden kurz überfliegen – Maschinen­übersetzung ist gut, aber nicht perfekt.
@@ -95,7 +99,7 @@ Das Add-in steht danach automatisch in allen deinen Outlook-Versionen mit diesem
 
 | Meldung / Problem | Lösung |
 |---|---|
-| Button fehlt | Er erscheint nur beim **Schreiben** einer Mail. Im neuen Outlook evtl. unter **…** bzw. **Apps** suchen. |
+| Button fehlt | **Italienisch** erscheint nur beim **Schreiben** einer Mail, **Deutsch** auch beim **Lesen**. Im neuen Outlook evtl. unter **…** bzw. **Apps** suchen. |
 | „Schlüssel oder Region ist falsch (401)“ | In den Einstellungen Schlüssel und Region prüfen (Region muss zur Azure-Ressource passen). |
 | „Fehler 429“ | Freikontingent für diesen Monat aufgebraucht oder zu viele Klicks kurz hintereinander. |
 | „Benutzerdefinierte Add-Ins“ fehlt | Bei Firmenkonten hat die IT das Hinzufügen eigener Add-Ins oft gesperrt – dann muss die IT es freigeben oder zentral verteilen. |

@@ -1,5 +1,6 @@
 /* global Office, itGetSettings, itTranslateHtmlParts */
-/* Button "Italienisch": übersetzt den deutschen Text und fügt ihn darunter ein. */
+/* Knöpfe beim Schreiben: "Italienisch" (de → it) und "Deutsch" (it → de).
+   Die Übersetzung wird unter dem eigenen Text eingefügt. */
 
 var IT_NOTIFY_ID = "itTranslate";
 
@@ -24,6 +25,9 @@ var IT_STOP_SELECTORS = [
 ];
 
 var IT_INLINE_TAGS = { A: 1, SPAN: 1, B: 1, I: 1, U: 1, FONT: 1, STRONG: 1, EM: 1, IMG: 1, BR: 1, "O:P": 1 };
+
+var IT_TO_ITALIAN = { from: "de", to: "it", name: "Italienische", progress: "Übersetze ins Italienische …" };
+var IT_TO_GERMAN = { from: "it", to: "de", name: "Deutsche", progress: "Übersetze ins Deutsche …" };
 
 Office.onReady(function () { /* bereit */ });
 
@@ -131,12 +135,12 @@ async function itWasInserted(item, before, translatedHtml) {
 /* Kurze Angabe zur Outlook-Version für Fehlermeldungen */
 function itVersionInfo() {
   var d = Office.context.diagnostics || {};
-  return " [v5, " + [d.platform, d.host, d.version].filter(Boolean).join(" ") + "]";
+  return " [v6, " + [d.platform, d.host, d.version].filter(Boolean).join(" ") + "]";
 }
 
 /* ---------- Übersetzung ---------- */
 
-async function itTranslateBody(item, settings) {
+async function itTranslateBody(item, settings, dir) {
   var html = await itGetBody(item);
   var doc = new DOMParser().parseFromString(html, "text/html");
   var body = doc.body;
@@ -159,7 +163,7 @@ async function itTranslateBody(item, settings) {
 
   if (!itHasText(holder.innerHTML)) throw new Error("Kein Text zum Übersetzen gefunden.");
 
-  var translated = (await itTranslateHtmlParts(itSplitParts(holder), settings)).join("");
+  var translated = (await itTranslateHtmlParts(itSplitParts(holder), settings, dir.from, dir.to)).join("");
 
   // Trennlinie + Übersetzung direkt unter dem deutschen Text einfügen
   var tmp = doc.createElement("div");
@@ -170,32 +174,36 @@ async function itTranslateBody(item, settings) {
 
   var newHtml = itIsClassicOutlook() ? "<!DOCTYPE html>" + doc.documentElement.outerHTML : body.innerHTML;
   await itAsync(item.body, "setAsync", newHtml, itBodyOptions({ coercionType: Office.CoercionType.Html }));
-  if (await itWasInserted(item, html, translated)) return "Italienische Übersetzung unter deinem Text eingefügt.";
+  if (await itWasInserted(item, html, translated)) return dir.name + " Übersetzung unter deinem Text eingefügt.";
 
   // Zweiter Weg: an der Cursorposition einfügen
   await itAsync(item.body, "setSelectedDataAsync", IT_SEPARATOR + translated,
     { coercionType: Office.CoercionType.Html });
-  if (await itWasInserted(item, html, translated)) return "Italienische Übersetzung an der Cursorposition eingefügt.";
+  if (await itWasInserted(item, html, translated)) return dir.name + " Übersetzung an der Cursorposition eingefügt.";
 
   throw new Error("Outlook hat den Text nicht in die Mail übernommen." + itVersionInfo());
 }
 
 /* Betreff: "Angebot" wird zu "Angebot - Offerta". Kürzel wie AW:/WG: bleiben vorne stehen.
    Steht die Übersetzung schon da, bleibt der Betreff unverändert. */
-async function itTranslateSubject(item, settings) {
+async function itTranslateSubject(item, settings, dir) {
   var subject = ((await itAsync(item.subject, "getAsync")) || "").trim();
   var prefix = subject.match(/^(?:(?:AW|WG|RE|FW|FWD|R|I)\s*:\s*)*/i)[0];
   var text = subject.slice(prefix.length).trim();
   if (!text) return "";
 
-  // Ganzer Betreff plus alle Anfänge vor " - ", um eine vorhandene Übersetzung zu erkennen
+  // Ganzer Betreff plus die Teile links und rechts von jedem " - ", um eine vorhandene
+  // Übersetzung zu erkennen, egal in welcher Reihenfolge die Sprachen stehen
   var candidates = [text];
-  for (var i = text.indexOf(" - "); i !== -1; i = text.indexOf(" - ", i + 1)) candidates.push(text.slice(0, i));
-  var results = (await itTranslateHtmlParts(candidates.map(itEscapeText), settings)).map(function (h) {
+  for (var i = text.indexOf(" - "); i !== -1; i = text.indexOf(" - ", i + 1)) {
+    candidates.push(text.slice(0, i), text.slice(i + 3));
+  }
+  var results = (await itTranslateHtmlParts(candidates.map(itEscapeText), settings, dir.from, dir.to)).map(function (h) {
     return new DOMParser().parseFromString(h, "text/html").body.textContent.trim();
   });
-  for (var k = 1; k < candidates.length; k++) {
-    if (candidates[k] + " - " + results[k] === text) return "";
+  var same = function (a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase(); };
+  for (var k = 1; k < candidates.length; k += 2) {
+    if (same(results[k], candidates[k + 1]) || same(results[k + 1], candidates[k])) return "";
   }
   if (!results[0] || results[0] === text) return "";
 
@@ -205,7 +213,7 @@ async function itTranslateSubject(item, settings) {
   return " Betreff ergänzt.";
 }
 
-async function translateToItalian(event) {
+async function itRun(event, dir) {
   var item = Office.context.mailbox.item;
   try {
     var settings = itGetSettings();
@@ -213,14 +221,14 @@ async function translateToItalian(event) {
       await itNotify("ErrorMessage", "Bitte zuerst unter „Übersetzer-Einstellungen“ deinen Azure-Schlüssel eintragen.");
       return;
     }
-    await itNotify("ProgressIndicator", "Übersetze ins Italienische …");
+    await itNotify("ProgressIndicator", dir.progress);
 
     // Eine Markierung wird bewusst nicht ausgewertet: Outlook meldet teils markierten Text,
     // obwohl nichts markiert ist, und verwirft dann das Einfügen ohne Fehlermeldung.
-    var done = await itTranslateBody(item, settings);
+    var done = await itTranslateBody(item, settings, dir);
 
     // Ein Problem beim Betreff soll die eingefügte Übersetzung nicht als Fehler erscheinen lassen
-    try { done += await itTranslateSubject(item, settings); }
+    try { done += await itTranslateSubject(item, settings, dir); }
     catch (e) { done += " Betreff nicht übersetzt: " + e.message; }
 
     await itNotify("InformationalMessage", done);
@@ -231,8 +239,17 @@ async function translateToItalian(event) {
   }
 }
 
-/* Funktion für Outlook registrieren (klassisch + neu) */
-if (typeof window !== "undefined") window.translateToItalian = translateToItalian;
+function translateToItalian(event) { return itRun(event, IT_TO_ITALIAN); }
+function translateToGerman(event) { return itRun(event, IT_TO_GERMAN); }
+
+/* Funktionen für Outlook registrieren (klassisch + neu) */
+if (typeof window !== "undefined") {
+  window.translateToItalian = translateToItalian;
+  window.translateToGerman = translateToGerman;
+}
 Office.onReady(function () {
-  if (Office.actions && Office.actions.associate) Office.actions.associate("translateToItalian", translateToItalian);
+  if (Office.actions && Office.actions.associate) {
+    Office.actions.associate("translateToItalian", translateToItalian);
+    Office.actions.associate("translateToGerman", translateToGerman);
+  }
 });

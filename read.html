@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deutsche Übersetzung</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="translator.js?v=6"></script>
+  <script src="read.js?v=6"></script>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #242424; display: flex; flex-direction: column; }
+    #subject { font-size: 16px; font-weight: 600; line-height: 1.35; margin: 0; padding: 12px 14px; border-bottom: 1px solid #e0e0e0; overflow-wrap: anywhere; }
+    #subject:empty { display: none; }
+    #status { padding: 12px 14px; line-height: 1.45; color: #0f548c; background: #f0f6fc; }
+    #status.err { color: #b10e1c; background: #fdf3f4; }
+    #status[hidden] { display: none; }
+    #mail { flex: 1; width: 100%; border: 0; background: #fff; }
+  </style>
+</head>
+<body>
+  <div id="status" role="status">Übersetze ins Deutsche …</div>
+  <h1 id="subject"></h1>
+  <!-- Fremde Mail: ohne Skripte und ohne Zugriff auf das Add-in (Schlüssel!) anzeigen -->
+  <iframe id="mail" title="Übersetzter Mailtext" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+</body>
+</html>

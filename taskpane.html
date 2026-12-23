@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Übersetzer-Einstellungen</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <script src="translator.js"></script>
+  <script src="translator.js?v=6"></script>
   <style>
     body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #242424; margin: 0; padding: 16px; }
     h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
@@ -44,7 +44,9 @@
 
   <div class="how">
     <strong>So funktioniert’s:</strong> Mail auf Deutsch schreiben, dann oben auf <em>Italienisch</em> klicken.
-    Die Übersetzung erscheint unter deinem Text, vor Signatur und Mailverlauf.
+    Die Übersetzung erscheint unter deinem Text, vor Signatur und Mailverlauf.<br><br>
+    <strong>Deutsch:</strong> Beim Lesen zeigt der Knopf die Mail rechts auf Deutsch an.
+    Beim Schreiben fügt er unter italienischem Text die deutsche Übersetzung ein.
   </div>
 
   <script>
@@ -73,7 +75,7 @@
           var out = await itTranslateHtmlParts(["<b>Guten Morgen</b>, wie geht es dir?"], {
             key: document.getElementById("key").value.trim(),
             region: document.getElementById("region").value.trim()
-          });
+          }, "de", "it");
           show("ok", "Funktioniert! Ergebnis: " + out[0].replace(/<[^>]+>/g, ""));
         } catch (e) {
           show("err", e.message);
