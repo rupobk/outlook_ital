@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Übersetzer-Einstellungen</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="translator.js"></script>
+  <style>
+    body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #242424; margin: 0; padding: 16px; }
+    h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+    p.hint { color: #616161; margin: 0 0 16px; line-height: 1.4; }
+    label { display: block; font-weight: 600; margin: 14px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #8a8a8a; border-radius: 4px; font: inherit; }
+    input:focus { outline: 2px solid #0f6cbd; border-color: #0f6cbd; }
+    small { color: #616161; display: block; margin-top: 4px; }
+    .buttons { display: flex; gap: 8px; margin-top: 18px; }
+    button { padding: 7px 14px; border-radius: 4px; border: 1px solid #8a8a8a; background: #fff; font: inherit; cursor: pointer; }
+    button.primary { background: #0f6cbd; border-color: #0f6cbd; color: #fff; }
+    #status { margin-top: 16px; padding: 10px; border-radius: 4px; display: none; line-height: 1.4; }
+    #status.ok { display: block; background: #f1faf1; color: #0e700e; }
+    #status.err { display: block; background: #fdf3f4; color: #b10e1c; }
+    #status.info { display: block; background: #f0f6fc; color: #0f548c; }
+    .how { margin-top: 22px; border-top: 1px solid #e0e0e0; padding-top: 12px; color: #424242; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <h1>🇮🇹 Italienisch-Übersetzer</h1>
+  <p class="hint">Einmalig den Schlüssel deines kostenlosen Azure-Übersetzungsdienstes eintragen.</p>
+
+  <label for="key">Schlüssel (Key 1)</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false">
+
+  <label for="region">Region (Location)</label>
+  <input id="region" type="text" placeholder="z. B. westeurope" spellcheck="false">
+  <small>Steht im Azure-Portal bei „Schlüssel und Endpunkt“ unter „Standort/Region“.</small>
+
+  <div class="buttons">
+    <button class="primary" id="save">Speichern</button>
+    <button id="test">Testen</button>
+  </div>
+  <div id="status"></div>
+
+  <div class="how">
+    <strong>So funktioniert’s:</strong> Mail auf Deutsch schreiben, dann oben auf <em>Italienisch</em> klicken.
+    Die Übersetzung erscheint unter deinem Text, vor Signatur und Mailverlauf.
+    Ist Text markiert, wird nur die Markierung übersetzt.
+  </div>
+
+  <script>
+    function show(cls, text) {
+      var s = document.getElementById("status");
+      s.className = cls; s.textContent = text;
+    }
+    Office.onReady(function () {
+      var cfg = itGetSettings();
+      document.getElementById("key").value = cfg.key;
+      document.getElementById("region").value = cfg.region;
+
+      document.getElementById("save").onclick = function () {
+        var rs = Office.context.roamingSettings;
+        rs.set("azureKey", document.getElementById("key").value.trim());
+        rs.set("azureRegion", document.getElementById("region").value.trim());
+        rs.saveAsync(function (r) {
+          if (r.status === Office.AsyncResultStatus.Succeeded) show("ok", "Gespeichert. Du kannst jetzt auf „Italienisch“ klicken.");
+          else show("err", "Speichern fehlgeschlagen: " + r.error.message);
+        });
+      };
+
+      document.getElementById("test").onclick = async function () {
+        show("info", "Teste …");
+        try {
+          var out = await itTranslateHtmlParts(["<b>Guten Morgen</b>, wie geht es dir?"], {
+            key: document.getElementById("key").value.trim(),
+            region: document.getElementById("region").value.trim()
+          });
+          show("ok", "Funktioniert! Ergebnis: " + out[0].replace(/<[^>]+>/g, ""));
+        } catch (e) {
+          show("err", e.message);
+        }
+      };
+    });
+  </script>
+</body>
+</html>
