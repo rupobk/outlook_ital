@@ -109,28 +109,32 @@ function itPlain(html) {
 
 function itCount(text, part) { return part ? text.split(part).length - 1 : 0; }
 
-/* Prüft im Mailtext selbst, ob die Übersetzung wirklich dazugekommen ist. */
+/* Prüft im Mailtext selbst, ob die Übersetzung wirklich dazugekommen ist. Verglichen werden
+   mehrere kurze Stücke, damit einzelne Änderungen durch Outlook nicht stören. */
 async function itWasInserted(item, before, translatedHtml) {
-  var wanted = itPlain(translatedHtml);
+  var wanted = itPlain(translatedHtml), old = itPlain(before);
+  var LEN = 30, COUNT = 5, pieces = [];
+  if (wanted.length <= LEN) pieces.push(wanted);
+  else for (var p = 0; p < COUNT; p++) {
+    var start = Math.floor(p * (wanted.length - LEN) / (COUNT - 1));
+    pieces.push(wanted.slice(start, start + LEN));
+  }
   for (var i = 0; i < 4; i++) {
     if (i) await new Promise(function (resolve) { setTimeout(resolve, 400); });
-    if (itCount(itPlain(await itGetBody(item)), wanted) > itCount(itPlain(before), wanted)) return true;
+    var now = itPlain(await itGetBody(item));
+    var found = pieces.filter(function (x) { return itCount(now, x) > itCount(old, x); }).length;
+    if (found * 2 > pieces.length) return true;
   }
   return false;
 }
 
-/* ---------- Übersetzung ---------- */
-
-async function itTranslateSelection(item, selectedHtml, settings) {
-  var before = await itGetBody(item);
-  var translated = (await itTranslateHtmlParts([selectedHtml], settings)).join("");
-  await itAsync(item, "setSelectedDataAsync", selectedHtml + IT_SEPARATOR + translated,
-    { coercionType: Office.CoercionType.Html });
-  if (!(await itWasInserted(item, before, translated))) {
-    throw new Error("Outlook hat den Text nicht übernommen. Bitte ohne Markierung erneut versuchen.");
-  }
-  return "Italienische Übersetzung unter der Markierung eingefügt.";
+/* Kurze Angabe zur Outlook-Version für Fehlermeldungen */
+function itVersionInfo() {
+  var d = Office.context.diagnostics || {};
+  return " [v4, " + [d.platform, d.host, d.version].filter(Boolean).join(" ") + "]";
 }
+
+/* ---------- Übersetzung ---------- */
 
 async function itTranslateBody(item, settings) {
   var html = await itGetBody(item);
@@ -165,7 +169,7 @@ async function itTranslateBody(item, settings) {
     { coercionType: Office.CoercionType.Html });
   if (await itWasInserted(item, html, translated)) return "Italienische Übersetzung an der Cursorposition eingefügt.";
 
-  throw new Error("Outlook hat den Text nicht in die Mail übernommen.");
+  throw new Error("Outlook hat den Text nicht in die Mail übernommen." + itVersionInfo());
 }
 
 /* Betreff: "Angebot" wird zu "Angebot - Offerta". Kürzel wie AW:/WG: bleiben vorne stehen.
@@ -203,15 +207,9 @@ async function translateToItalian(event) {
     }
     await itNotify("ProgressIndicator", "Übersetze ins Italienische …");
 
-    var selected = null;
-    try {
-      var sel = await itAsync(item, "getSelectedDataAsync", Office.CoercionType.Html);
-      if (sel && sel.sourceProperty !== "subject" && sel.data && itHasText(sel.data)) selected = sel.data;
-    } catch (e) { selected = null; }
-
-    var done = selected
-      ? await itTranslateSelection(item, selected, settings)
-      : await itTranslateBody(item, settings);
+    // Eine Markierung wird bewusst nicht ausgewertet: Outlook meldet teils markierten Text,
+    // obwohl nichts markiert ist, und verwirft dann das Einfügen ohne Fehlermeldung.
+    var done = await itTranslateBody(item, settings);
 
     // Ein Problem beim Betreff soll die eingefügte Übersetzung nicht als Fehler erscheinen lassen
     try { done += await itTranslateSubject(item, settings); }

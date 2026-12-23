@@ -4,7 +4,6 @@ Das Add-in fügt beim Schreiben einer Mail einen Button **„Italienisch“** hi
 Ein Klick übersetzt deinen deutschen Text und setzt die italienische Fassung
 **darunter** – mit derselben Formatierung (fett, kursiv, Farben, Listen, Schrift),
 aber **vor** Signatur und zitiertem Mailverlauf.
-Ist Text markiert, wird nur die Markierung übersetzt.
 
 Funktioniert im **neuen Outlook**, in **Outlook im Web** und im **klassischen Outlook (Microsoft 365)**.
 
@@ -89,7 +88,6 @@ Das Add-in steht danach automatisch in allen deinen Outlook-Versionen mit diesem
 4. Der Betreff wird ergänzt, z. B. „Angebot“ zu „Angebot - Offerta“.
 
 **Tipps**
-- **Nur einen Teil übersetzen:** Text markieren, dann auf **Italienisch** klicken.
 - **Text geändert?** Die alte Übersetzung löschen und den Button erneut klicken.
 - Die Übersetzung vor dem Senden kurz überfliegen – Maschinen­übersetzung ist gut, aber nicht perfekt.
 
@@ -101,7 +99,6 @@ Das Add-in steht danach automatisch in allen deinen Outlook-Versionen mit diesem
 | „Schlüssel oder Region ist falsch (401)“ | In den Einstellungen Schlüssel und Region prüfen (Region muss zur Azure-Ressource passen). |
 | „Fehler 429“ | Freikontingent für diesen Monat aufgebraucht oder zu viele Klicks kurz hintereinander. |
 | „Benutzerdefinierte Add-Ins“ fehlt | Bei Firmenkonten hat die IT das Hinzufügen eigener Add-Ins oft gesperrt – dann muss die IT es freigeben oder zentral verteilen. |
-| Übersetzung landet an falscher Stelle | Text markieren und dann übersetzen – das ist immer exakt. |
 
 ## Datenschutz
 

@@ -109,7 +109,7 @@
         <bt:String id="Settings.Label" DefaultValue="Übersetzer-Einstellungen"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="Translate.Tooltip" DefaultValue="Fügt unter deinem deutschen Text eine italienische Übersetzung mit derselben Formatierung ein. Ist Text markiert, wird nur dieser übersetzt."/>
+        <bt:String id="Translate.Tooltip" DefaultValue="Fügt unter deinem deutschen Text eine italienische Übersetzung mit derselben Formatierung ein."/>
         <bt:String id="Settings.Tooltip" DefaultValue="Schlüssel für den Microsoft-Übersetzungsdienst eingeben und testen."/>
       </bt:LongStrings>
     </Resources>
